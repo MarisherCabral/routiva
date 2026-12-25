@@ -1,0 +1,326 @@
+{
+ "city": "Angeles City",
+ "checkedOn": "2026-12-25",
+ "sources": [
+  {
+   "id": "blog",
+   "title": "Community blog on Angeles City jeepney colors (May 2026)",
+   "url": "https://poochinthehouse.wordpress.com/2026/05/05/why-angeles-citys-jeepneys-are-the-super-sentai-of-philippine-commuting/"
+  },
+  {
+   "id": "jeep",
+   "title": "GMA News: DOTr approves PUV fare hike (25 Sep 2026)",
+   "url": "https://www.gmanetwork.com/news/money/economy/1003715/dotr-approves-ltfrb-fare-hike-recommendation-for-puvs/story/"
+  },
+  {
+   "id": "trike",
+   "title": "Punto! Central Luzon: new trike fare matrix, Ordinance 723 s.2024 (Jan 2025)",
+   "url": "https://punto.com.ph/ac-issues-new-trike-fare-matrix/"
+  },
+  {
+   "id": "zones",
+   "title": "Angeles City Traffic Code 2017 (copy on Scribd)",
+   "url": "https://www.scribd.com/document/587474638/423-2017-Traffic-Code-2017-3"
+  }
+ ],
+ "tariffs": [
+  {
+   "id": "jeepney",
+   "label": "Traditional jeepney",
+   "baseCentavos": 1400,
+   "baseKm": 4,
+   "perKmCentavos": 200,
+   "discountedBaseCentavos": 1125,
+   "discountPercent": 20,
+   "maxPassengers": 1,
+   "sourceId": "jeep",
+   "effectiveFrom": "2026-09-28"
+  },
+  {
+   "id": "modern-jeepney",
+   "label": "Modern jeepney",
+   "baseCentavos": 1700,
+   "baseKm": 4,
+   "perKmCentavos": 240,
+   "discountedBaseCentavos": null,
+   "discountPercent": 20,
+   "maxPassengers": 1,
+   "sourceId": "jeep",
+   "effectiveFrom": "2026-09-28"
+  },
+  {
+   "id": "tricycle",
+   "label": "Tricycle",
+   "baseCentavos": 3500,
+   "baseKm": 1,
+   "perKmCentavos": 1500,
+   "discountedBaseCentavos": null,
+   "discountPercent": 20,
+   "maxPassengers": 2,
+   "sourceId": "trike",
+   "effectiveFrom": "2025-01-14"
+  }
+ ],
+ "routes": [
+  {
+   "id": "beige",
+   "color": "Beige",
+   "name": "Friendship – Main Gate",
+   "hex": "#C8AD7F",
+   "places": [
+    "Main Gate",
+    "Perimeter Road",
+    "Korea Town",
+    "Friendship Highway"
+   ],
+   "sourceId": "blog",
+   "status": "UNVERIFIED"
+  },
+  {
+   "id": "gray",
+   "color": "Gray",
+   "name": "Checkpoint – Balibago – Holy",
+   "hex": "#6B7280",
+   "places": [
+    "Checkpoint",
+    "Fields Avenue",
+    "McArthur Highway",
+    "Henson Street",
+    "Johnny's Supermarket",
+    "Marlim Mansions Hotel",
+    "Robinsons Angeles",
+    "San Nicolas Market",
+    "Jenra Grand Mall"
+   ],
+   "sourceId": "blog",
+   "status": "UNVERIFIED"
+  },
+  {
+   "id": "white",
+   "color": "White",
+   "name": "Checkpoint – Hensonville – Holy",
+   "hex": "#F9FAFB",
+   "places": [
+    "Checkpoint",
+    "21st Street, Malabanias",
+    "Hensonville",
+    "Jenra Grand Mall"
+   ],
+   "sourceId": "blog",
+   "status": "UNVERIFIED"
+  },
+  {
+   "id": "purple",
+   "color": "Purple",
+   "name": "Checkpoint – Holy – Highway",
+   "hex": "#7C3AED",
+   "places": [
+    "Checkpoint",
+    "McArthur Highway",
+    "San Nicolas Market",
+    "Jenra Grand Mall",
+    "Holy Rosary Church",
+    "Holy Angel University",
+    "San Jose",
+    "Sto. Entierro Street",
+    "Salapungan",
+    "Angeles University Foundation"
+   ],
+   "sourceId": "blog",
+   "status": "UNVERIFIED"
+  },
+  {
+   "id": "silver",
+   "color": "Silver",
+   "name": "Clark – Main Gate – Dau",
+   "hex": "#C0C7D1",
+   "places": [
+    "SM City Clark",
+    "Main Gate",
+    "1st Street",
+    "McArthur Highway",
+    "Jumbo Jenra",
+    "Dau Bus Terminal"
+   ],
+   "sourceId": "blog",
+   "status": "UNVERIFIED"
+  },
+  {
+   "id": "green",
+   "color": "Green",
+   "name": "Marisol – Pampang",
+   "hex": "#16A34A",
+   "places": [
+    "Marisol Subdivision",
+    "Angeles University Foundation",
+    "Kuliat Street",
+    "Lakandula Street",
+    "Holy Angel University",
+    "Holy Rosary Church",
+    "Jenra Grand Mall",
+    "San Nicolas Market"
+   ],
+   "sourceId": "blog",
+   "status": "UNVERIFIED"
+  },
+  {
+   "id": "red",
+   "color": "Red",
+   "name": "Sapang Bato – Angeles",
+   "hex": "#DC2626",
+   "places": [
+    "Sapang Bato",
+    "Friendship Highway",
+    "Anunas",
+    "Timog Park",
+    "Carmenville",
+    "City College of Angeles",
+    "Kalayaan Street",
+    "Pampang Market"
+   ],
+   "sourceId": "blog",
+   "status": "UNVERIFIED"
+  },
+  {
+   "id": "blue",
+   "color": "Blue",
+   "name": "Pandan – Pampang",
+   "hex": "#1D4ED8",
+   "places": [
+    "Pandan",
+    "Angeles City Hall",
+    "Marquee Mall",
+    "Mining",
+    "Angeles Citicenter",
+    "McArthur Highway",
+    "Kuliat Street",
+    "Pamintuan Residence",
+    "Plaridel Street"
+   ],
+   "sourceId": "blog",
+   "status": "UNVERIFIED"
+  },
+  {
+   "id": "orange",
+   "color": "Orange",
+   "name": "Sunset – Nepo",
+   "hex": "#EA580C",
+   "places": [
+    "Sunset Estates",
+    "Nepo Mart"
+   ],
+   "sourceId": "blog",
+   "status": "UNVERIFIED"
+  },
+  {
+   "id": "yellow",
+   "color": "Yellow",
+   "name": "Villa – Pampang",
+   "hex": "#EAB308",
+   "places": [
+    "SM City Telabastagan",
+    "L&S",
+    "Villa subdivisions",
+    "Bale Herencia",
+    "Holy Angel University",
+    "Holy Rosary Church",
+    "Jenra Grand Mall",
+    "San Nicolas Market",
+    "Pamintuan Residence",
+    "Lakandula Street"
+   ],
+   "sourceId": "blog",
+   "status": "UNVERIFIED"
+  },
+  {
+   "id": "pink",
+   "color": "Pink",
+   "name": "Capaya – Angeles",
+   "hex": "#DB2777",
+   "places": [
+    "Capaya",
+    "Angeles Citicenter",
+    "Mining",
+    "McArthur Highway",
+    "Kuliat Street",
+    "Plaridel Street"
+   ],
+   "sourceId": "blog",
+   "status": "UNVERIFIED"
+  }
+ ],
+ "zones": [
+  {
+   "code": "I",
+   "color": "White",
+   "hex": "#F9FAFB",
+   "barangays": [
+    "Balibago",
+    "Pulung Maragul",
+    "Pulung Cacutud",
+    "Cutud",
+    "Sapalibutad"
+   ],
+   "sourceId": "zones"
+  },
+  {
+   "code": "II",
+   "color": "Yellow",
+   "hex": "#EAB308",
+   "barangays": [
+    "Pandan",
+    "Tabun",
+    "Mining",
+    "Capaya",
+    "Salapungan",
+    "Claro M. Recto",
+    "Virgen delos Remedios",
+    "Lourdes Sur East",
+    "Ninoy Aquino"
+   ],
+   "sourceId": "zones"
+  },
+  {
+   "code": "III",
+   "color": "Red",
+   "hex": "#DC2626",
+   "barangays": [
+    "Sto. Rosario",
+    "Pulungbulu",
+    "San Jose",
+    "Sto. Domingo",
+    "Lourdes Sur",
+    "Sto. Cristo",
+    "Agapito del Rosario"
+   ],
+   "sourceId": "zones"
+  },
+  {
+   "code": "IV",
+   "color": "Orange",
+   "hex": "#EA580C",
+   "barangays": [
+    "Anunas",
+    "Malabanias",
+    "Amsic",
+    "Margot",
+    "Sapangbato"
+   ],
+   "sourceId": "zones"
+  },
+  {
+   "code": "V",
+   "color": "Blue",
+   "hex": "#1D4ED8",
+   "barangays": [
+    "Cutcut",
+    "Pampang",
+    "San Nicolas",
+    "Lourdes Northwest",
+    "Sta. Trinidad",
+    "Sta. Teresita"
+   ],
+   "sourceId": "zones"
+  }
+ ]
+}

@@ -1,0 +1,330 @@
+// Routiva data model. Geography columns are PostGIS; query them with $queryRaw.
+generator client {
+  provider        = "prisma-client-js"
+  engineType      = "client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleName {
+  COMMUTER
+  CONTRIBUTOR
+  MODERATOR
+  DATA_MANAGER
+  ADMIN
+}
+enum VerificationStatus {
+  SAMPLE
+  UNVERIFIED
+  COMMUNITY_CONFIRMED
+  OFFICIALLY_VERIFIED
+}
+enum ReportStatus {
+  PENDING
+  UNDER_REVIEW
+  COMMUNITY_CONFIRMED
+  OFFICIALLY_VERIFIED
+  DISPUTED
+  RESOLVED
+  EXPIRED
+}
+enum ReportCategory {
+  FLOODING
+  ROAD_CLOSURE
+  HEAVY_TRAFFIC
+  DIVERSION
+  TERMINAL_CHANGE
+  AVAILABILITY
+  WRONG_ROUTE_INFO
+  FARE_DISCREPANCY
+}
+
+model User {
+  id            String    @id @default(uuid()) @db.Uuid
+  email         String    @unique
+  displayName   String
+  passwordHash  String
+  emailVerified DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+  roles         UserRole[]
+  sessions      Session[]
+  preference    UserPreference?
+  savedTrips    SavedTrip[]
+  reports       CommunityReport[]
+  verifications ReportVerification[]
+  achievements  UserAchievement[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+}
+
+model Session {
+  tokenHash String   @id
+  csrfToken String
+  userId    String   @db.Uuid
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Role {
+  name        RoleName     @id
+  users       UserRole[]
+  permissions Permission[]
+}
+
+model Permission {
+  key   String @id
+  roles Role[]
+}
+
+model UserRole {
+  userId String   @db.Uuid
+  role   RoleName
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ref    Role     @relation(fields: [role], references: [name])
+  @@id([userId, role])
+}
+
+model UserPreference {
+  userId          String  @id @db.Uuid
+  theme           String?
+  maxWalkMeters   Int?
+  preferredModes  String[]
+  reducedMotion   Boolean @default(false)
+  personalization Boolean @default(false)
+  user            User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Location {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  kind      String
+  area      String
+  geom      Unsupported("geography(Point,4326)")?
+  isSample  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  terminals Terminal[]
+  stops     Stop[]
+  origins   Route[]  @relation("origin")
+  dests     Route[]  @relation("destination")
+  @@index([name])
+}
+
+model TransportMode {
+  code    String  @id
+  label   String
+  enabled Boolean @default(true)
+  routes  Route[]
+}
+
+model Terminal {
+  id         String   @id @default(uuid()) @db.Uuid
+  locationId String   @db.Uuid
+  name       String
+  location   Location @relation(fields: [locationId], references: [id])
+  @@index([locationId])
+}
+
+model Stop {
+  id         String      @id @default(uuid()) @db.Uuid
+  locationId String      @db.Uuid
+  name       String
+  location   Location    @relation(fields: [locationId], references: [id])
+  routeStops RouteStop[]
+  @@index([locationId])
+}
+
+model Route {
+  id               String             @id @default(uuid()) @db.Uuid
+  name             String
+  originId         String             @db.Uuid
+  destinationId    String             @db.Uuid
+  modeCode         String
+  durationMinutes  Int?
+  geom             Unsupported("geography(LineString,4326)")?
+  status           VerificationStatus @default(UNVERIFIED)
+  lastVerifiedAt   DateTime?
+  updatedAt        DateTime           @updatedAt
+  deletedAt        DateTime?
+  colorName        String?
+  colorHex         String?
+  sourceId         String?            @db.Uuid
+  source           FareSource?        @relation(fields: [sourceId], references: [id])
+  origin           Location           @relation("origin", fields: [originId], references: [id])
+  destination      Location           @relation("destination", fields: [destinationId], references: [id])
+  mode             TransportMode      @relation(fields: [modeCode], references: [code])
+  stops            RouteStop[]
+  fares            FareRule[]
+  savedTrips       SavedTrip[]
+  reports          CommunityReport[]
+  alerts           RouteAlert[]
+  @@index([originId, destinationId])
+}
+
+model RouteStop {
+  routeId  String @db.Uuid
+  stopId   String @db.Uuid
+  position Int
+  route    Route  @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  stop     Stop   @relation(fields: [stopId], references: [id])
+  @@id([routeId, position])
+  @@index([stopId])
+}
+
+model FareSource {
+  id          String     @id @default(uuid()) @db.Uuid
+  title       String
+  url         String?
+  publishedAt DateTime?
+  rules       FareRule[]
+  routes      Route[]
+  tariffs     FareTariff[]
+  zones       ServiceZone[]
+}
+
+// Distance-based fare for a vehicle type. Close with effectiveTo rather than overwriting.
+model FareTariff {
+  id                     String     @id @default(uuid()) @db.Uuid
+  code                   String
+  label                  String
+  baseCentavos           Int
+  baseKm                 Int
+  perKmCentavos          Int
+  discountedBaseCentavos Int?
+  discountPercent        Int
+  maxPassengers          Int
+  sourceId               String     @db.Uuid
+  effectiveFrom          DateTime
+  effectiveTo            DateTime?
+  source                 FareSource @relation(fields: [sourceId], references: [id])
+  @@unique([code, effectiveFrom])
+}
+
+model ServiceZone {
+  code      String     @id
+  colorName String
+  colorHex  String
+  barangays String[]
+  sourceId  String     @db.Uuid
+  source    FareSource @relation(fields: [sourceId], references: [id])
+}
+
+// Fare history is preserved: close a rule with effectiveTo and insert a new one.
+model FareRule {
+  id            String     @id @default(uuid()) @db.Uuid
+  routeId       String     @db.Uuid
+  sourceId      String     @db.Uuid
+  amountCentavos Int
+  discountType  String?
+  effectiveFrom DateTime
+  effectiveTo   DateTime?
+  route         Route      @relation(fields: [routeId], references: [id])
+  source        FareSource @relation(fields: [sourceId], references: [id])
+  @@index([routeId, effectiveFrom])
+}
+
+model SavedTrip {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  routeId   String   @db.Uuid
+  label     String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  route     Route    @relation(fields: [routeId], references: [id])
+  @@unique([userId, routeId])
+}
+
+model CommunityReport {
+  id            String         @id @default(uuid()) @db.Uuid
+  authorId      String?        @db.Uuid
+  routeId       String?        @db.Uuid
+  category      ReportCategory
+  description   String
+  placeLabel    String
+  geom          Unsupported("geography(Point,4326)")?
+  status        ReportStatus   @default(PENDING)
+  isSample      Boolean        @default(false)
+  createdAt     DateTime       @default(now())
+  expiresAt     DateTime
+  deletedAt     DateTime?
+  author        User?          @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  route         Route?         @relation(fields: [routeId], references: [id])
+  verifications ReportVerification[]
+  history       ReportHistory[]
+  @@index([status, createdAt])
+}
+
+model ReportVerification {
+  reportId  String          @db.Uuid
+  userId    String          @db.Uuid
+  confirms  Boolean
+  createdAt DateTime        @default(now())
+  report    CommunityReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([reportId, userId])
+}
+
+model ReportHistory {
+  id        String          @id @default(uuid()) @db.Uuid
+  reportId  String          @db.Uuid
+  status    ReportStatus
+  note      String?
+  createdAt DateTime        @default(now())
+  report    CommunityReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  @@index([reportId])
+}
+
+model RouteAlert {
+  id        String   @id @default(uuid()) @db.Uuid
+  routeId   String   @db.Uuid
+  message   String
+  source    String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  route     Route    @relation(fields: [routeId], references: [id])
+  @@index([routeId, expiresAt])
+}
+
+model Achievement {
+  code        String            @id
+  title       String
+  description String
+  users       UserAchievement[]
+}
+
+model UserAchievement {
+  userId   String      @db.Uuid
+  code     String
+  earnedAt DateTime    @default(now())
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badge    Achievement @relation(fields: [code], references: [code])
+  @@id([userId, code])
+}
+
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  message   String
+  createdAt DateTime  @default(now())
+  readAt    DateTime?
+  expiresAt DateTime?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  actorId   String?  @db.Uuid
+  action    String
+  target    String?
+  createdAt DateTime @default(now())
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  @@index([createdAt])
+}

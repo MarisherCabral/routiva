@@ -1,0 +1,25 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { --bg: 255 251 235; --surface: 255 255 255; --primary: 4 120 87; --on-primary: 255 255 255; --ink: 31 41 55; --muted: 107 114 128; --line: 229 231 235; color-scheme: light; }
+.dark { --bg: 17 24 39; --surface: 31 41 55; --primary: 52 211 153; --on-primary: 6 78 59; --ink: 249 250 251; --muted: 156 163 175; --line: 55 65 81; color-scheme: dark; }
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { @apply bg-bg font-sans text-ink antialiased; }
+  h1, h2, h3 { @apply font-head tracking-tight; }
+  :focus-visible { outline: 3px solid rgb(var(--primary)); outline-offset: 2px; }
+}
+@layer components {
+  .wrap { @apply mx-auto w-full max-w-6xl px-4 sm:px-6; }
+  .btn { @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold transition-colors disabled:opacity-60; }
+  .btn-primary { @apply btn bg-primary text-on-primary hover:bg-emerald-800 dark:hover:bg-mint; }
+  .btn-ghost { @apply btn border border-line bg-surface text-ink hover:border-primary; }
+  .card { @apply rounded-2xl border border-line bg-surface p-6 shadow-sm; }
+  .field { @apply min-h-[48px] w-full rounded-xl border border-line bg-surface px-4 text-base text-ink placeholder:text-muted; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold; }
+}
+.dash { stroke-dasharray: 10 12; animation: dash 1.2s linear infinite; }
+@keyframes dash { to { stroke-dashoffset: -22; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .dash { animation: none; } }
