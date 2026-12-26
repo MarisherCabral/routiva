@@ -5,7 +5,7 @@ const LINKS = [['/about', 'About Routiva'], ['/help', 'Help center'], ['/guideli
 
 export function Footer() {
   return (
-    <footer className="border-t border-line bg-surface py-12">
+    <footer className="border-t border-line bg-surface pb-28 pt-12">
       <div className="wrap grid gap-8 md:grid-cols-2">
         <div><Logo className="h-9" /><p className="mt-3 text-sm text-muted">Every route, within reach.</p></div>
         <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 text-sm">

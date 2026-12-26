@@ -14,7 +14,7 @@ import { App } from './App';
 import { PREVIEW } from './lib/api';
 import { dismissSplash } from './lib/splash';
 
-const client = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30_000, refetchOnWindowFocus: false } } });
+const client = new QueryClient({ defaultOptions: { queries: { networkMode: 'always', retry: 1, staleTime: 30_000, refetchOnWindowFocus: false }, mutations: { networkMode: 'always' } } });
 const Router = PREVIEW ? HashRouter : BrowserRouter;
 
 createRoot(document.getElementById('root')!).render(
@@ -27,3 +27,5 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 void dismissSplash();
+// The service worker makes the app open without a connection. Not used by the single-file preview.
+if (import.meta.env.PROD && !PREVIEW && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js');

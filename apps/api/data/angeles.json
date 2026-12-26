@@ -21,6 +21,12 @@
    "id": "zones",
    "title": "Angeles City Traffic Code 2017 (copy on Scribd)",
    "url": "https://www.scribd.com/document/587474638/423-2017-Traffic-Code-2017-3"
+  },
+  {
+   "id": "matrix",
+   "title": "Angeles City PTRO posted tricycle fare matrix, Ordinance No. 723 s.2024 (photo)",
+   "url": null,
+   "official": true
   }
  ],
  "tariffs": [
@@ -34,7 +40,8 @@
    "discountPercent": 20,
    "maxPassengers": 1,
    "sourceId": "jeep",
-   "effectiveFrom": "2026-09-28"
+   "effectiveFrom": "2026-09-28",
+   "posted": null
   },
   {
    "id": "modern-jeepney",
@@ -46,7 +53,8 @@
    "discountPercent": 20,
    "maxPassengers": 1,
    "sourceId": "jeep",
-   "effectiveFrom": "2026-09-28"
+   "effectiveFrom": "2026-09-28",
+   "posted": null
   },
   {
    "id": "tricycle",
@@ -57,8 +65,80 @@
    "discountedBaseCentavos": null,
    "discountPercent": 20,
    "maxPassengers": 2,
-   "sourceId": "trike",
-   "effectiveFrom": "2025-01-14"
+   "sourceId": "matrix",
+   "effectiveFrom": "2025-01-14",
+   "posted": [
+    [
+     0.8,
+     3500,
+     2800
+    ],
+    [
+     1.2,
+     5000,
+     4000
+    ],
+    [
+     1.5,
+     5000,
+     4000
+    ],
+    [
+     2,
+     5000,
+     4000
+    ],
+    [
+     2.1,
+     6500,
+     5200
+    ],
+    [
+     2.3,
+     6500,
+     5200
+    ],
+    [
+     2.9,
+     6500,
+     5200
+    ],
+    [
+     3.2,
+     8000,
+     6400
+    ],
+    [
+     3.6,
+     8000,
+     6400
+    ],
+    [
+     3.8,
+     8000,
+     6400
+    ],
+    [
+     4.8,
+     9500,
+     7600
+    ],
+    [
+     5.3,
+     11000,
+     8800
+    ],
+    [
+     6,
+     12500,
+     10000
+    ],
+    [
+     7.1,
+     14000,
+     11200
+    ]
+   ]
   }
  ],
  "routes": [

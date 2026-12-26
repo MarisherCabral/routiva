@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import data from './lib/angeles.json';
+import data from '../../api/data/angeles.json';
 import { fareFor, findTrips, Transit } from './lib/transit';
+import { distanceKm, toMapData } from './lib/osm';
 
 const { routes, tariffs } = Transit.parse(data);
 const [jeep, , trike] = tariffs;
@@ -17,6 +18,27 @@ describe('fares', () => {
   });
 });
 
+describe('posted tricycle matrix', () => {
+  it('returns every posted row exactly, including the discount', () => {
+    for (const [km, fare, less] of trike.posted!) expect([fareFor(trike, km, false), fareFor(trike, km, true)]).toEqual([fare, less]);
+  });
+  it('differs from its own stated rate only at 6 km', () => {
+    expect(trike.posted!.filter(([km, fare]) => fareFor({ ...trike, posted: null }, km, false) !== fare).map((r) => r[0])).toEqual([6]);
+  });
+});
+
+describe('OpenStreetMap data', () => {
+  it('keeps way geometry, rejects unsafe colours and reads terminals', () => {
+    const data = toMapData([
+      { type: 'relation', id: 1, tags: { name: 'Jeepney: A', colour: 'red;x' }, members: [{ type: 'way', geometry: [{ lat: 15, lon: 120 }, { lat: 15.1, lon: 120.1 }] }, { type: 'node' }] },
+      { type: 'node', id: 2, lat: 15, lon: 120, tags: { name: 'Terminal' } },
+    ], '2026-12-26T00:00:00Z');
+    expect(data.routes[0]).toMatchObject({ colour: '#047857', lines: [[[120, 15], [120.1, 15.1]]] });
+    expect(data.terminals[0].at).toEqual([120, 15]);
+    expect(distanceKm([120, 15], [120, 16])).toBeCloseTo(111.2, 0);
+  });
+});
+
 describe('route finder', () => {
   it('finds a direct ride', () => {
     expect(findTrips(routes, 'Sapang Bato', 'Pampang Market').map((t) => t.map((l) => l.route.color))).toEqual([['Red']]);
@@ -28,5 +50,23 @@ describe('route finder', () => {
   });
   it('returns nothing instead of inventing a connection', () => {
     expect(findTrips(routes, 'Sunset Estates', 'Sapang Bato')).toEqual([]);
+  });
+});
+
+import { basicAnswer, placesIn } from './lib/basicAnswer';
+
+describe('basic mode answers', () => {
+  const t = Transit.parse(data);
+  it('understands Taglish with the start said last', () => {
+    expect(basicAnswer('Paano pumunta sa Main Gate galing Sapang Bato?', t)).toMatch(/^Sapang Bato to Main Gate:/);
+  });
+  it('knows short names and matches whole words only', () => {
+    expect(placesIn('HAU to jenra', t).map((p) => p.name)).toEqual(['Holy Angel University', 'Jenra Grand Mall']);
+    expect(placesIn('chau minings', t)).toEqual([]);
+  });
+  it('gives fares and never invents a ride', () => {
+    expect(basicAnswer('tricycle 6 km', t)).toContain('₱125.00');
+    expect(basicAnswer('Sunset Estates to Sapang Bato', t)).toContain('no jeepney connection');
+    expect(basicAnswer('hello', t)).toContain('Tell me two places');
   });
 });

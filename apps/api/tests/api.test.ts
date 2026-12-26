@@ -1,6 +1,6 @@
 import { execSync } from 'node:child_process';
 import request from 'supertest';
-import { beforeAll, afterAll, describe, expect, it } from 'vitest';
+import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { createApp } from '../src/app.js';
 import { db } from '../src/lib/db.js';
@@ -11,6 +11,8 @@ const origin = env.WEB_ORIGIN;
 const user = { email: 'test@example.com', displayName: 'Test Rider', password: 'long-enough-password' };
 
 beforeAll(async () => {
+  await db.auditLog.deleteMany();
+  await db.route.deleteMany({ where: { colorName: { not: null } } }); // the importer keeps existing routes, so start clean
   execSync('npx tsx prisma/seed.ts');
   execSync('npx tsx prisma/import-angeles.ts');
   execSync('npx tsx prisma/import-angeles.ts'); // re-running must be safe
@@ -51,6 +53,81 @@ describe('Angeles City data', () => {
   });
 });
 
+describe('community reports and route editing', () => {
+  const join = async (name: string) => {
+    const agent = request.agent(app);
+    const res = await agent.post('/api/auth/register').set('Origin', origin).send({ email: `${name}@example.com`, displayName: name, password: 'long-enough-password' }).expect(201);
+    const send = (method: 'post' | 'put' | 'patch', url: string, body: object) => agent[method](url).set('Origin', origin).set('X-CSRF-Token', res.body.csrfToken).send(body);
+    return { agent, send };
+  };
+  const report = { category: 'ROAD_CLOSURE', placeLabel: 'Test Street', description: 'Closed for testing only.' };
+
+  it('needs three other people to confirm, blocks self-votes and duplicates', async () => {
+    await db.communityReport.deleteMany({ where: { isSample: false } });
+    await request(app).post('/api/community/reports').set('Origin', origin).send(report).expect(401);
+    const [author, a, b, c] = [await join('author'), await join('aa'), await join('bb'), await join('cc')];
+    const { body } = await author.send('post', '/api/community/reports', report).expect(201);
+    await a.send('post', '/api/community/reports', { ...report, placeLabel: 'test street' }).expect(409);
+    await author.send('post', `/api/community/reports/${body.id}/vote`, { confirms: true }).expect(403);
+    const status = async () => (await db.communityReport.findUniqueOrThrow({ where: { id: body.id } })).status;
+    for (const u of [a, a, b]) await u.send('post', `/api/community/reports/${body.id}/vote`, { confirms: true }).expect(204);
+    expect(await status()).toBe('PENDING'); // one person voting twice counts once
+    await c.send('post', `/api/community/reports/${body.id}/vote`, { confirms: true }).expect(204);
+    expect(await status()).toBe('COMMUNITY_CONFIRMED');
+    await a.send('patch', `/api/community/reports/${body.id}`, { status: 'OFFICIALLY_VERIFIED' }).expect(403);
+  });
+
+  it('lets only data managers edit routes, and re-import keeps the edit', async () => {
+    const editor = await join('editor');
+    const route = (await request(app).get('/api/transit')).body.routes[0];
+    const change = { color: route.color, hex: route.hex, name: 'Corrected name', status: 'COMMUNITY_CONFIRMED', places: ['Main Gate', 'Friendship Highway'] };
+    await editor.send('put', `/api/manage/routes/${route.id}`, change).expect(403);
+    const user = await db.user.findUniqueOrThrow({ where: { email: 'editor@example.com' } });
+    await db.userRole.create({ data: { userId: user.id, role: 'DATA_MANAGER' } });
+    await editor.send('put', `/api/manage/routes/${route.id}`, change).expect(204);
+    execSync('npx tsx prisma/import-angeles.ts');
+    const after = (await request(app).get('/api/transit')).body.routes.find((r: { id: string }) => r.id === route.id);
+    expect(after).toMatchObject({ name: 'Corrected name', places: change.places, status: 'COMMUNITY_CONFIRMED' });
+    expect(await db.auditLog.count({ where: { action: 'route.save', target: route.id } })).toBe(1);
+  });
+});
+
+describe('assistant', () => {
+  it('answers through backend tools only, and needs sign-in and a key', async () => {
+    const agent = request.agent(app);
+    const { body } = await agent.post('/api/auth/register').set('Origin', origin).send({ email: 'ai@example.com', displayName: 'Ai Tester', password: 'long-enough-password' });
+    const ask = () => agent.post('/api/assistant').set('Origin', origin).set('X-CSRF-Token', body.csrfToken).send({ messages: [{ role: 'user', content: 'Trike 6 km?' }] });
+    await request(app).post('/api/assistant').set('Origin', origin).send({}).expect(401);
+    await ask().expect(503);
+    env.ANTHROPIC_API_KEY = 'test-key';
+    const replies = [
+      { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't1', name: 'calculate_fare', input: { vehicle: 'tricycle', km: 6 } }] },
+      { stop_reason: 'end_turn', content: [{ type: 'text', text: 'About ₱125.' }] },
+    ];
+    const sent: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url, init) => { sent.push(String(init?.body)); return new Response(JSON.stringify(replies.shift())); }));
+    expect((await ask().expect(200)).body.reply).toBe('About ₱125.');
+    expect(JSON.parse(sent[1]).messages.at(-1).content[0].content).toContain('"pesos":125');
+    vi.unstubAllGlobals();
+    env.ANTHROPIC_API_KEY = undefined;
+  });
+});
+
+describe('account rights and badges', () => {
+  it('awards nothing for unconfirmed reports, and deletes the account only with the password', async () => {
+    const agent = request.agent(app);
+    const account = { email: 'leaving@example.com', displayName: 'Leaving', password: 'long-enough-password' };
+    const { body } = await agent.post('/api/auth/register').set('Origin', origin).send(account).expect(201);
+    const send = (method: 'post' | 'delete', url: string, data: object) => agent[method](url).set('Origin', origin).set('X-CSRF-Token', body.csrfToken).send(data);
+    await send('post', '/api/community/reports', { category: 'FLOODING', placeLabel: 'Badge Street', description: 'Only for the badge test.' }).expect(201);
+    expect((await agent.get('/api/community/me')).body).toMatchObject({ submitted: 1, accepted: 0, points: 0, badges: [] });
+    await send('delete', '/api/auth/me', { password: 'wrong' }).expect(403);
+    await send('delete', '/api/auth/me', { password: account.password }).expect(204);
+    expect(await db.user.findUnique({ where: { email: account.email } })).toBeNull();
+    expect((await db.communityReport.findFirstOrThrow({ where: { placeLabel: 'Badge Street' } })).authorId).toBeNull();
+  });
+});
+
 describe('authentication and authorization', () => {
   const agent = request.agent(app);
   let csrf = '';
@@ -76,7 +153,7 @@ describe('authentication and authorization', () => {
     await agent.post('/api/auth/logout').set('Origin', origin).expect(403);
     await agent.post('/api/auth/logout').set('Origin', origin).set('X-CSRF-Token', csrf).expect(204);
     expect((await agent.get('/api/auth/me')).body.user).toBeNull();
-    expect(await db.session.count()).toBe(0);
+    expect(await db.session.count({ where: { user: { email: user.email } } })).toBe(0);
   });
   it('gives one generic error and then rate limits guessing', async () => {
     const attempt = (email: string) => request(app).post('/api/auth/login').set('Origin', origin).send({ email, password: 'wrong' });

@@ -49,6 +49,18 @@ export function authRouter() {
     res.status(204).end();
   });
 
+  // Personal data is removed; the person's reports stay, with no author.
+  router.delete('/me', limiter, async (req, res) => {
+    if (!req.auth) return void res.status(401).json({ error: 'Sign in to continue.' });
+    const body = z.object({ password: z.string().max(128) }).strict().safeParse(req.body);
+    const user = await db.user.findUniqueOrThrow({ where: { id: req.auth.userId } });
+    if (!body.success || !(await argon2.verify(user.passwordHash, body.data.password)))
+      return void res.status(403).json({ error: 'That password is not correct.' });
+    await endSession(req, res);
+    await db.user.delete({ where: { id: user.id } });
+    res.status(204).end();
+  });
+
   router.get('/me', (req, res) => {
     if (!req.auth) return void res.json({ user: null });
     const { displayName, email, roles, csrfToken } = req.auth;

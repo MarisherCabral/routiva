@@ -183,6 +183,7 @@ model FareSource {
   title       String
   url         String?
   publishedAt DateTime?
+  official    Boolean    @default(false)
   rules       FareRule[]
   routes      Route[]
   tariffs     FareTariff[]
@@ -203,6 +204,7 @@ model FareTariff {
   sourceId               String     @db.Uuid
   effectiveFrom          DateTime
   effectiveTo            DateTime?
+  posted                 Json?
   source                 FareSource @relation(fields: [sourceId], references: [id])
   @@unique([code, effectiveFrom])
 }

@@ -1,0 +1,2 @@
+ALTER TABLE "FareSource" ADD COLUMN "official" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "FareTariff" ADD COLUMN "posted" JSONB;

@@ -8,6 +8,9 @@ import { db } from './lib/db.js';
 import { csrfProtection, loadSession, requireRole } from './middleware/auth.js';
 import { authRouter } from './modules/auth.js';
 import { publicRouter } from './modules/public.js';
+import { communityRouter } from './modules/community.js';
+import { assistantRouter } from './modules/assistant.js';
+import { manageRouter } from './modules/manage.js';
 
 // Express 4 does not forward rejected promises; wrap handlers so errors reach the error handler.
 function catchAsync(router: Router) {
@@ -32,6 +35,9 @@ export function createApp() {
   app.use('/api', csrfProtection);
   app.use('/api/auth', catchAsync(authRouter()));
   app.use('/api', catchAsync(publicRouter()));
+  app.use('/api/assistant', catchAsync(assistantRouter()));
+  app.use('/api/community', catchAsync(communityRouter()));
+  app.use('/api/manage', requireRole('DATA_MANAGER', 'ADMIN'), catchAsync(manageRouter()));
 
   const admin = Router();
   admin.get('/audit-logs', async (_req, res) => {

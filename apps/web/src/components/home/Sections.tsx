@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { motion } from 'framer-motion';
 import { Bot, Calculator, CloudOff, Keyboard, MapPinned, Route, WifiOff } from 'lucide-react';
 import { api, PREVIEW } from '../../lib/api';
 import { dateTime } from '../../lib/format';
@@ -11,33 +10,43 @@ import { RouteLoader } from '../brand/RouteLoader';
 
 export function Section({ title, intro, children }: { title: string; intro?: string; children: ReactNode }) {
   return (
-    <motion.section className="wrap py-12 md:py-16" initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.1 }}>
-      <h2 className="text-2xl font-bold md:text-3xl">{title}</h2>
+    <section className="wrap py-12 md:py-16">
+      {title && <h2 className="text-2xl font-bold md:text-3xl">{title}</h2>}
       {intro && <p className="mt-2 max-w-2xl text-muted">{intro}</p>}
-      <div className="mt-6">{children}</div>
-    </motion.section>
+      <div className={title ? 'mt-6' : ''}>{children}</div>
+    </section>
   );
 }
 
 const QUICK = [
   ['/plan', Route, 'Find a route', 'Compare ways to get there.'],
-  ['/plan', Calculator, 'Calculate fare', 'See the cost of each ride.'],
-  ['/explore', MapPinned, 'Nearby terminals', 'Find where to board.'],
+  ['/plan#fare', Calculator, 'Calculate fare', 'See the cost of each ride.'],
+  ['/map', MapPinned, 'Nearby terminals', 'Find where to board.'],
   ['/assistant', Bot, 'Ask Routiva AI', 'Ask in English, Filipino or Taglish.'],
 ] as const;
 
-export const QuickAccess = () => (
-  <Section title="Quick access">
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {QUICK.map(([to, Icon, title, text]) => (
-        <Link key={title} to={to} className="card group transition-colors hover:border-primary">
-          <span className="grid h-12 w-12 place-content-center rounded-xl bg-primary/10 text-primary"><Icon aria-hidden /></span>
-          <h3 className="mt-4 text-lg font-bold">{title}</h3><p className="mt-1 text-sm text-muted">{text}</p>
-        </Link>
-      ))}
+export function QuickAccess() {
+  const { data } = useQuery({ queryKey: ['transit'], queryFn: api.transit });
+  return (
+    <div className="wrap">
+      <nav aria-label="Quick access" className="grid overflow-hidden rounded-2xl border border-line bg-line gap-px sm:grid-cols-2 lg:grid-cols-4">
+        {QUICK.map(([to, Icon, title, text]) => (
+          <Link key={title} to={to} className="flex items-start gap-3 bg-surface p-5 hover:bg-primary/5">
+            <Icon className="mt-0.5 shrink-0 text-primary" aria-hidden />
+            <span><span className="block font-head font-bold">{title}</span><span className="text-sm text-muted">{text}</span></span>
+          </Link>
+        ))}
+      </nav>
+      {data && <div className="mt-8">
+        <h2 className="text-lg font-bold">Which color are you looking for?</h2>
+        <ul className="mt-3 flex flex-wrap gap-2">
+          {data.routes.map((r) => <li key={r.id}><Link to={`/explore?q=${encodeURIComponent(r.color)}`} className="flex min-h-[44px] items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-semibold hover:border-primary">
+            <span aria-hidden className="h-4 w-4 rounded-full border border-gray-400" style={{ background: r.hex }} />{r.color}</Link></li>)}
+        </ul>
+      </div>}
     </div>
-  </Section>
-);
+  );
+}
 
 const STEPS = [['Search your destination', 'Type a place, landmark, stop or terminal.'], ['Compare your commute options', 'Weigh time, fare, transfers and walking.'], ['Follow your journey', 'Know where to board and where to get off.']];
 
@@ -83,12 +92,12 @@ export function PopularRoutes() {
 }
 
 export const AiIntro = () => (
-  <Section title="Meet Routiva AI" intro="A commuter assistant that will answer only from Routiva's route database. It is still being built.">
-    <div className="card mx-auto max-w-2xl space-y-3" aria-label="Example conversation">
+  <Section title="Meet Routiva AI" intro="A commuter assistant that answers from Routiva's route data. Tap the chat button to try it.">
+    <div className="card max-w-2xl space-y-3" aria-label="Example conversation">
       <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-3 text-sm text-on-primary">Paano pumunta sa university? Cheapest sana.</p>
       <p className="w-fit max-w-[85%] rounded-2xl rounded-bl-sm bg-primary/10 px-4 py-3 text-sm">Titingnan ko ang mga route sa database at ikukumpara ang pamasahe. Kung walang verified data, sasabihin ko agad.</p>
       <p className="text-xs text-muted">Example only. This is not a live answer.</p>
-      <Link to="/plan" className="btn-primary">Start planning</Link>
+      <Link to="/assistant" className="btn-primary">Start planning</Link>
     </div>
   </Section>
 );
@@ -118,15 +127,15 @@ export function CommunityUpdates() {
 }
 
 const OFFLINE = [
-  [CloudOff, 'Saved routes, offline', 'Planned: keep key routes and their instructions on your phone, with the last sync time shown.'],
-  [WifiOff, 'Never presented as live', 'Cached fares and notes will carry their date, so old information looks old.'],
+  [CloudOff, 'Saved routes, offline', 'Save trips on your phone and open them without a connection, with the last sync time shown.'],
+  [WifiOff, 'Never presented as live', 'Saved routes and fares carry their date, so old information looks old.'],
   [Keyboard, 'Built for everyone', 'Keyboard friendly, screen reader labels, reduced motion support and light or dark mode.'],
 ] as const;
 
 export const OfflineAccess = () => (
   <Section title="Offline and accessibility">
     <div className="grid gap-4 md:grid-cols-3">
-      {OFFLINE.map(([Icon, title, text]) => <div key={title} className="card"><Icon className="text-primary" aria-hidden /><h3 className="mt-3 text-lg font-bold">{title}</h3><p className="mt-1 text-sm text-muted">{text}</p></div>)}
+      {OFFLINE.map(([Icon, title, text]) => <div key={title} className="border-l-4 border-primary pl-4"><Icon className="text-primary" aria-hidden /><h3 className="mt-3 text-lg font-bold">{title}</h3><p className="mt-1 text-sm text-muted">{text}</p></div>)}
     </div>
   </Section>
 );
