@@ -6,4 +6,10 @@ Routiva helps commuters discover routes, estimate fares, explore transportation 
 
 ## Project Status
 
-Phase 1 completed; Phase 2 in progress — Angeles City pilot.
+**Active Development — Angeles City Pilot**
+
+Routiva has implemented its core route discovery, fare estimation, community reporting, interactive mapping, saved trips, offline support, and basic AI assistant features.
+
+Transportation data and external integrations are still undergoing verification.
+
+See [Development Status](docs/status.md) for the complete progress report, outstanding features, and verification requirements.
