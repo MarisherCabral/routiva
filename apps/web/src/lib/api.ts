@@ -11,7 +11,7 @@ export const Report = z.object({ id: z.string(), category: z.string(), descripti
 export const CommunityReport = Report.extend({ confirms: z.number(), disputes: z.number(), mine: z.boolean(), myVote: z.boolean().nullable() });
 export const Contribution = z.object({ submitted: z.number(), accepted: z.number(), points: z.number(), badges: z.array(z.string()) });
 export interface RouteInput { color: string; hex: string; name: string; status: string; places: string[] }
-export const User = z.object({ displayName: z.string(), email: z.string(), roles: z.array(z.string()) });
+export const User = z.object({ displayName: z.string(), email: z.string(), roles: z.array(z.string()), emailVerified: z.boolean().optional() });
 const Session = z.object({ user: User.nullable(), csrfToken: z.string().optional() });
 
 export type Location = z.infer<typeof Location>;
@@ -59,6 +59,10 @@ export const api = {
   saveRoute: async (id: string | null, body: RouteInput) => { await request(id ? `/manage/routes/${id}` : '/manage/routes', body, id ? 'PUT' : 'POST', 40_000); },
   auditLog: async () => z.object({ items: z.array(z.object({ id: z.string(), action: z.string(), target: z.string().nullable(), createdAt: z.string() })) }).parse(await request('/admin/audit-logs')).items,
   ask: async (messages: { role: 'user' | 'assistant'; content: string }[]) => z.object({ reply: z.string() }).parse(await request('/assistant', { messages }, 'POST', 90_000)).reply,
+  forgotPassword: async (email: string) => z.object({ mailOn: z.boolean() }).parse(await request('/auth/forgot', { email })),
+  resetPassword: async (token: string, password: string) => { await request('/auth/reset', { token, password }); csrfToken = ''; },
+  verifyEmail: async (token: string) => { await request('/auth/verify', { token }); },
+  resendVerification: async () => z.object({ mailOn: z.boolean() }).parse(await request('/auth/verify/send', {})),
   deleteAccount: async (password: string) => { await request('/auth/me', { password }, 'DELETE'); csrfToken = ''; },
   reports: async () => z.object({ items: z.array(Report) }).parse(await request('/reports/recent')).items,
   me: async () => session(await request('/auth/me')),

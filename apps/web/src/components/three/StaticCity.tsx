@@ -1,27 +1,26 @@
-/** Fallback for devices without usable WebGL: the same district as a flat isometric drawing. */
-const iso = (x: number, z: number, y = 0): [number, number] => [300 + (x - z) * 24, 205 + (x + z) * 12 - y * 24];
-const pts = (p: [number, number][]) => p.map((q) => q.join(',')).join(' ');
+/** Fallback for devices without usable WebGL: the same three places as a flat drawing. */
+import { COLOURS } from './places';
 
-function Box({ x, z, h }: { x: number; z: number; h: number }) {
-  const a = 0.6;
-  return (
-    <g>
-      <polygon className="fill-emerald-600" points={pts([iso(x - a, z + a), iso(x + a, z + a), iso(x + a, z + a, h), iso(x - a, z + a, h)])} />
-      <polygon className="fill-emerald-800" points={pts([iso(x + a, z + a), iso(x + a, z - a), iso(x + a, z - a, h), iso(x + a, z + a, h)])} />
-      <polygon className="fill-mint" points={pts([iso(x - a, z - a, h), iso(x + a, z - a, h), iso(x + a, z + a, h), iso(x - a, z + a, h)])} />
-    </g>
-  );
-}
+const STOPS = [
+  { x: 390, y: 70, label: 'Dau Terminal' },
+  { x: 390, y: 360, label: 'Holy Angel University' },
+  { x: 160, y: 240, label: 'Pampang Market' },
+];
 
 export function StaticCity() {
-  const route = [iso(-6, 2), iso(-2, 2), iso(-2, -2), iso(4, -2)];
   return (
-    <svg viewBox="0 0 600 420" className="h-full w-full" role="img" aria-label="Illustration of a small city with a highlighted route from a terminal to a university">
-      <polygon className="fill-surface stroke-line" points={pts([iso(-7, -7), iso(7, -7), iso(7, 7), iso(-7, 7)])} />
-      {[[-4, -4, 2], [0, -4, 3], [4, -5, 1], [-5, -1, 1], [0, 0, 2], [3, 1, 3], [-4, 4, 1], [1, 4, 2], [5, 4, 1]].map(([x, z, h]) => <Box key={`${x}${z}`} x={x} z={z} h={h} />)}
-      <polyline points={pts(route)} fill="none" className="dash stroke-primary" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx={route[0][0]} cy={route[0][1]} r="8" className="fill-surface stroke-primary" strokeWidth="4" />
-      <circle cx={route[3][0]} cy={route[3][1]} r="10" fill="#FBBF24" />
+    <svg viewBox="0 0 600 420" className="h-full w-full" role="img" aria-label="Drawing of Dau Terminal, Pampang Market and Holy Angel University with jeepney color lines">
+      {[['M390 70V210', COLOURS.silver], ['M390 210V360', COLOURS.purple], ['M20 240H160', COLOURS.red]].map(([d, c]) => (
+        <g key={d} fill="none" strokeLinecap="round"><path d={d} stroke="#1F2937" strokeWidth="16" /><path d={d} stroke={c} strokeWidth="10" /></g>
+      ))}
+      <circle cx="390" cy="210" r="13" fill="#FBBF24" />
+      <text x="412" y="215" className="fill-ink" fontSize="16">Transfer: McArthur Highway</text>
+      {STOPS.map((s) => (
+        <g key={s.label}>
+          <circle cx={s.x} cy={s.y} r="14" className="fill-surface stroke-primary" strokeWidth="6" />
+          <text x={s.x} y={s.y - 26} textAnchor="middle" className="fill-ink" fontSize="20" fontWeight="700">{s.label}</text>
+        </g>
+      ))}
     </svg>
   );
 }

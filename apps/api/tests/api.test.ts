@@ -165,3 +165,62 @@ describe('authentication and authorization', () => {
     expect(last).toBe(429);
   });
 });
+
+describe('email links', () => {
+  const fresh = createApp(); // its own rate limiters, untouched by the tests above
+  const agent = () => request.agent(fresh);
+  const person = { email: 'link@example.com', displayName: 'Link Tester', password: 'first-long-password' };
+  // With no email service the message is printed, which is where the test reads the link.
+  const nextToken = async (act: () => Promise<unknown>, kind: 'reset' | 'verify') => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    await act();
+    await vi.waitFor(() => expect(log.mock.calls.join('')).toContain(`/${kind}#token=`));
+    const token = log.mock.calls.join('').match(/#token=([\w-]+)/)![1];
+    log.mockRestore();
+    return token;
+  };
+  const send = (path: string, body: object) => request(fresh).post(`/api/auth/${path}`).set('Origin', origin).send(body);
+
+  it('confirms an email once', async () => {
+    const a = agent();
+    const token = await nextToken(() => a.post('/api/auth/register').set('Origin', origin).send(person).expect(201), 'verify');
+    expect((await a.get('/api/auth/me')).body.user.emailVerified).toBe(false);
+    expect((await db.emailToken.findMany()).map((t) => t.tokenHash)).not.toContain(token);
+    await send('verify', { token }).expect(204);
+    await send('verify', { token }).expect(400);
+    expect((await a.get('/api/auth/me')).body.user.emailVerified).toBe(true);
+  });
+
+  it('resets a password, signs out old sessions and hides whether an account exists', async () => {
+    const a = agent();
+    await a.post('/api/auth/login').set('Origin', origin).send({ email: person.email, password: person.password }).expect(200);
+    const unknown = await send('forgot', { email: 'nobody@example.com' }).expect(202);
+    let known: request.Response | undefined;
+    const token = await nextToken(async () => { known = await send('forgot', { email: person.email }).expect(202); }, 'reset');
+    expect(known!.body).toEqual(unknown.body);
+    await send('reset', { token, password: 'short' }).expect(400);
+    await send('reset', { token, password: 'second-long-password' }).expect(204);
+    await send('reset', { token, password: 'third-long-password' }).expect(400);
+    expect((await a.get('/api/auth/me')).body.user).toBeNull();
+    await send('login', { email: person.email, password: person.password }).expect(401);
+    await send('login', { email: person.email, password: 'second-long-password' }).expect(200);
+  });
+
+  it('refuses an expired link', async () => {
+    const token = await nextToken(() => send('forgot', { email: person.email }), 'reset');
+    await db.emailToken.updateMany({ data: { expiresAt: new Date(Date.now() - 1000) } });
+    await send('reset', { token, password: 'fourth-long-password' }).expect(400);
+  });
+
+  it('asks for a confirmed email before posting once real email is on', async () => {
+    const a = agent();
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const { body } = await a.post('/api/auth/register').set('Origin', origin).send({ ...person, email: 'new@example.com' }).expect(201);
+    env.RESEND_API_KEY = 'test'; env.MAIL_FROM = 'test@example.com';
+    const res = await a.post('/api/community/reports').set('Origin', origin).set('X-CSRF-Token', body.csrfToken)
+      .send({ category: 'FLOODING', placeLabel: 'Test corner', description: 'Water over the road here.' });
+    env.RESEND_API_KEY = env.MAIL_FROM = undefined;
+    expect(res.status).toBe(403);
+    vi.restoreAllMocks();
+  });
+});

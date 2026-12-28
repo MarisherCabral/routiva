@@ -1,8 +1,9 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import type { ReportCategory, ReportStatus } from '@prisma/client';
 import { db } from '../lib/db.js';
+import { mailOn } from '../lib/mail.js';
 import { requireRole } from '../middleware/auth.js';
 
 // How long a report stays visible before it expires, in hours.
@@ -22,6 +23,12 @@ export function communityRouter() {
   const limiter = rateLimit({ windowMs: 3_600_000, limit: 5, standardHeaders: 'draft-7', legacyHeaders: false,
     keyGenerator: (req) => req.auth!.userId, message: { error: 'Report limit reached. Try again in an hour.' } });
   const signedIn = requireRole('COMMUTER', 'CONTRIBUTOR', 'MODERATOR', 'DATA_MANAGER', 'ADMIN');
+
+  // Once real email works, only confirmed addresses can post or vote, so one person cannot easily pose as several.
+  const confirmed: RequestHandler = (req, res, next) => {
+    if (mailOn() && !req.auth!.emailVerified) return void res.status(403).json({ error: 'Confirm your email first. Use the link we sent you.' });
+    next();
+  };
 
   router.get('/reports', async (req, res) => {
     const rows = await db.communityReport.findMany({
@@ -44,7 +51,7 @@ export function communityRouter() {
     res.json({ submitted: mine.length, accepted, points: accepted * 10, badges });
   });
 
-  router.post('/reports', signedIn, limiter, async (req, res) => {
+  router.post('/reports', signedIn, confirmed, limiter, async (req, res) => {
     const body = newReport.safeParse(req.body);
     if (!body.success) return void res.status(400).json({ error: 'Add a place (3 characters or more) and a description (10 or more).' });
     const { category, placeLabel } = body.data;
@@ -56,7 +63,7 @@ export function communityRouter() {
     res.status(201).json({ id: report.id });
   });
 
-  router.post('/reports/:id/vote', signedIn, async (req, res) => {
+  router.post('/reports/:id/vote', signedIn, confirmed, async (req, res) => {
     const reportId = id.safeParse(req.params.id);
     const body = z.object({ confirms: z.boolean() }).strict().safeParse(req.body);
     if (!reportId.success || !body.success) return void res.status(400).json({ error: 'Bad request.' });

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import data from '../../api/data/angeles.json';
 import { fareFor, findTrips, Transit } from './lib/transit';
 import { distanceKm, toMapData } from './lib/osm';
+import { edgeFor, groupLines, matchColour } from './lib/mapRoutes';
 
 const { routes, tariffs } = Transit.parse(data);
 const [jeep, , trike] = tariffs;
@@ -36,6 +37,26 @@ describe('OpenStreetMap data', () => {
     expect(data.routes[0]).toMatchObject({ colour: '#047857', lines: [[[120, 15], [120.1, 15.1]]] });
     expect(data.terminals[0].at).toEqual([120, 15]);
     expect(distanceKm([120, 15], [120, 16])).toBeCloseTo(111.2, 0);
+  });
+});
+
+describe('map colors', () => {
+  const colour = (name: string) => matchColour({ name, from: '', to: '' }, routes)?.color;
+  it('matches OpenStreetMap names to jeepney colors', () => {
+    expect(['Jeepney: Angeles → Sapangbato', 'Jeepney: Sapangbato → Angeles', 'Jeepney: Marisol - Pampang', 'Jeepney: Hensonville - Angeles', 'Jeepney: Main Gate - Friendship'].map(colour))
+      .toEqual(['Red', 'Red', 'Green', 'White', 'Beige']);
+  });
+  it('leaves an unclear name without a color', () => {
+    expect(colour('Jeepney: Checkpoint - Holy')).toBeUndefined();
+    expect(colour('Jeepney: Somewhere else')).toBeUndefined();
+    expect(colour('Jeepney: Dau - Clark - San Fernando')).toBeUndefined();
+  });
+  it('draws both directions as one entry in the jeepney color', () => {
+    const line = (id: number, name: string) => ({ id, name, from: '', to: '', colour: '#000000', lines: [[[120, 15], [121, 16]]] });
+    const groups = groupLines({ fetchedAt: '', terminals: [], routes: [line(1, 'Jeepney: Angeles → Sapangbato'), line(2, 'Jeepney: Sapangbato → Angeles'), line(3, 'Jeepney: X')] }, routes);
+    expect(groups.map((g) => [g.matched, g.ids.length])).toEqual([[true, 2], [false, 1]]);
+    expect(groups[0].hex).toBe(routes.find((r) => r.color === 'Red')!.hex);
+    expect([edgeFor('#F9FAFB'), edgeFor('#DC2626')]).toEqual(['#1F2937', '#FFFFFF']);
   });
 });
 

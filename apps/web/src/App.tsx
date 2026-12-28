@@ -5,6 +5,8 @@ import { AppHeader } from './components/layout/AppHeader';
 import { Footer } from './components/layout/Footer';
 import { OfflineIndicator } from './components/layout/OfflineIndicator';
 import { PreviewNotice } from './components/home/Sections';
+import { ConfirmEmail } from './components/layout/ConfirmEmail';
+import { Forgot, Reset, Verify } from './pages/EmailPages';
 import { RouteLoader } from './components/brand/RouteLoader';
 import Home from './pages/Home';
 import Placeholder from './pages/Placeholder';
@@ -35,11 +37,15 @@ export function App() {
       <PreviewNotice />
       <OfflineIndicator />
       <AppHeader />
+      <ConfirmEmail />
       <main id="main" tabIndex={-1}>
         <Suspense fallback={<div className="py-24"><RouteLoader size={56} /></div>}>
           <Routes>
             {Object.entries(PAGES).map(([path, Page]) => <Route key={path} path={path} element={<Page />} />)}
             <Route path="/signin" element={<AuthPage key="signin" mode="signin" />} />
+            <Route path="/forgot" element={<Forgot />} />
+            <Route path="/reset" element={<Reset />} />
+            <Route path="/verify" element={<Verify />} />
             <Route path="/register" element={<AuthPage key="register" mode="register" />} />
             <Route path="*" element={<Placeholder title="Page not found" note="That address does not match any Routiva page." />} />
           </Routes>

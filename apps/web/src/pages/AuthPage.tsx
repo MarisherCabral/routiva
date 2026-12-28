@@ -50,6 +50,7 @@ export default function AuthPage({ mode }: { mode: 'signin' | 'register' }) {
           {field('email', 'Email', 'email', 'email')}
           {field('password', 'Password', shown ? 'text' : 'password', isNew ? 'new-password' : 'current-password')}
           <label className="flex min-h-[44px] items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={shown} onChange={(e) => setShown(e.target.checked)} />Show password{isNew && <span className="text-muted">(use 10 characters or more)</span>}</label>
+          {!isNew && <Link className="inline-block text-sm font-semibold text-primary underline" to="/forgot">Forgot your password?</Link>}
           {submit.error && <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-300">{submit.error.message}</p>}
           <button className="btn-primary w-full" disabled={submit.isPending}>{submit.isPending ? 'Please wait…' : isNew ? 'Create account' : 'Sign in'}</button>
         </form>

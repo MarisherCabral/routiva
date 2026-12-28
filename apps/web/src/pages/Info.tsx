@@ -119,10 +119,10 @@ export function Privacy() {
   const { data: user } = useQuery({ queryKey: ['me'], queryFn: api.me });
   return (
     <Page title="Privacy policy" intro="Draft. It needs review under the Data Privacy Act of 2012 before launch.">
-      <Block title="What is kept on the server"><p>Your email, display name, a one-way hash of your password, your sign-in sessions, and the reports and votes you send.</p></Block>
+      <Block title="What is kept on the server"><p>Your email, display name, a one-way hash of your password, your sign-in sessions, one-way hashes of reset and confirmation links, and the reports and votes you send.</p></Block>
       <Block title="What stays on your device"><p>Saved trips, a copy of routes and fares, unsent reports and your theme choice.</p></Block>
       <Block title="Location"><p>The map asks first, uses your position only on your device, and does not send it to Routiva.</p></Block>
-      <Block title="Other services"><p>The map loads tiles from OpenFreeMap and route lines from OpenStreetMap services, which see your IP address. Questions to Routiva AI, when AI is on, are sent to Anthropic to be answered.</p></Block>
+      <Block title="Other services"><p>The map loads tiles from OpenFreeMap and route lines from OpenStreetMap services, which see your IP address. Questions to Routiva AI, when AI is on, are sent to Anthropic to be answered. Password reset and confirmation emails, when email is on, are sent through Resend, which receives your address.</p></Block>
       {user && <DeleteAccount />}
     </Page>
   );

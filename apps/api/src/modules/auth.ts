@@ -3,6 +3,8 @@ import argon2 from 'argon2';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { db } from '../lib/db.js';
+import { redeem, sendLink, sendLinkLater } from '../lib/emailTokens.js';
+import { mailOn } from '../lib/mail.js';
 import { endSession, startSession } from '../middleware/auth.js';
 
 const ARGON = { type: argon2.argon2id, memoryCost: 19_456, timeCost: 2, parallelism: 1 } as const;
@@ -18,6 +20,50 @@ export function authRouter() {
   const limiter = rateLimit({ windowMs: 15 * 60_000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false,
     skipSuccessfulRequests: true, message: { error: 'Too many attempts. Try again in 15 minutes.' } });
 
+  const mailLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false,
+    message: { error: 'Too many attempts. Try again in 15 minutes.' } });
+  const expired = { error: 'This link has expired or was already used. Ask for a new one.' };
+  const token = z.string().min(20).max(100);
+
+  // Same answer whether or not the account exists, and the email is sent after replying.
+  router.post('/forgot', mailLimiter, async (req, res) => {
+    const body = z.object({ email }).strict().safeParse(req.body);
+    if (!body.success) return void res.status(400).json({ error: 'Enter a valid email address.' });
+    res.status(202).json({ mailOn: mailOn() });
+    const user = await db.user.findUnique({ where: { email: body.data.email } });
+    if (user && !user.deletedAt) sendLinkLater(user, 'reset');
+  });
+
+  router.post('/reset', mailLimiter, async (req, res) => {
+    const body = z.object({ token, password: registerSchema.shape.password }).strict().safeParse(req.body);
+    if (!body.success) return void res.status(400).json({ error: 'Use a password of 10 characters or more.' });
+    const passwordHash = await argon2.hash(body.data.password, ARGON);
+    const userId = await redeem(body.data.token, 'reset');
+    if (!userId) return void res.status(400).json(expired);
+    // Sign out everywhere. Opening the link also proves the inbox is theirs.
+    await db.$transaction([
+      db.user.update({ where: { id: userId }, data: { passwordHash, emailVerified: new Date() } }),
+      db.session.deleteMany({ where: { userId } }),
+      db.emailToken.deleteMany({ where: { userId } }),
+    ]);
+    await endSession(req, res);
+    res.status(204).end();
+  });
+
+  router.post('/verify', mailLimiter, async (req, res) => {
+    const body = z.object({ token }).strict().safeParse(req.body);
+    const userId = body.success ? await redeem(body.data.token, 'verify') : null;
+    if (!userId) return void res.status(400).json(expired);
+    await db.user.update({ where: { id: userId }, data: { emailVerified: new Date() } });
+    res.status(204).end();
+  });
+
+  router.post('/verify/send', mailLimiter, async (req, res) => {
+    if (!req.auth) return void res.status(401).json({ error: 'Sign in to continue.' });
+    if (!req.auth.emailVerified) await sendLink({ id: req.auth.userId, email: req.auth.email }, 'verify');
+    res.status(202).json({ mailOn: mailOn() });
+  });
+
   router.post('/register', limiter, async (req, res) => {
     const body = registerSchema.safeParse(req.body);
     if (!body.success) return void res.status(400).json({ error: 'Check your name, email and password (10 characters or more).' });
@@ -26,7 +72,8 @@ export function authRouter() {
     try {
       const user = await db.user.create({ data: { email, displayName, passwordHash, roles: { create: { role: 'COMMUTER' } } } });
       const csrfToken = await startSession(req, res, user.id);
-      res.status(201).json({ user: { displayName, email, roles: ['COMMUTER'] }, csrfToken });
+      sendLinkLater(user, 'verify');
+      res.status(201).json({ user: { displayName, email, roles: ['COMMUTER'], emailVerified: false }, csrfToken });
     } catch (e) {
       if ((e as { code?: string }).code === 'P2002') return void res.status(409).json({ error: 'We could not create an account with those details.' });
       throw e;
@@ -41,7 +88,7 @@ export function authRouter() {
     const ok = await argon2.verify(user?.passwordHash ?? (await dummyHash), body.data.password);
     if (!user || user.deletedAt || !ok) return void fail();
     const csrfToken = await startSession(req, res, user.id);
-    res.json({ user: { displayName: user.displayName, email: user.email, roles: user.roles.map((r) => r.role) }, csrfToken });
+    res.json({ user: { displayName: user.displayName, email: user.email, roles: user.roles.map((r) => r.role), emailVerified: !!user.emailVerified }, csrfToken });
   });
 
   router.post('/logout', async (req, res) => {
@@ -63,8 +110,8 @@ export function authRouter() {
 
   router.get('/me', (req, res) => {
     if (!req.auth) return void res.json({ user: null });
-    const { displayName, email, roles, csrfToken } = req.auth;
-    res.json({ user: { displayName, email, roles }, csrfToken });
+    const { displayName, email, roles, emailVerified, csrfToken } = req.auth;
+    res.json({ user: { displayName, email, roles, emailVerified }, csrfToken });
   });
   return router;
 }

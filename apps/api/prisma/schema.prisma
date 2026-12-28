@@ -53,6 +53,7 @@ model User {
   deletedAt     DateTime?
   roles         UserRole[]
   sessions      Session[]
+  emailTokens   EmailToken[]
   preference    UserPreference?
   savedTrips    SavedTrip[]
   reports       CommunityReport[]
@@ -71,6 +72,16 @@ model Session {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([userId])
   @@index([expiresAt])
+}
+
+model EmailToken {
+  tokenHash String   @id
+  kind      String
+  userId    String   @db.Uuid
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, kind])
 }
 
 model Role {
